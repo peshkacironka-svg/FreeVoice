@@ -1,3 +1,4 @@
+import AVFoundation
 import Combine
 import Foundation
 import MultipeerConnectivity
@@ -12,6 +13,7 @@ final class CallManager: ObservableObject {
     private let nearbyAudio: CallTransport = NearbyAudioService()
     private var activePeer: MCPeerID?
     private var outgoingTimeoutTask: Task<Void, Never>?
+    private let callTone = CallTonePlayer()
 
     init() {
         nearbyAudio.onPeersChanged = { [weak self] peers in
@@ -26,6 +28,7 @@ final class CallManager: ObservableObject {
                 }
                 self.activePeer = peer
                 self.activeCall = CallSession(contactName: peer.displayName, status: .incoming)
+                self.callTone.play()
             }
         }
         nearbyAudio.onConnected = { [weak self] peer in
@@ -33,6 +36,7 @@ final class CallManager: ObservableObject {
                 guard let self, self.activePeer == peer, var call = self.activeCall else { return }
                 self.outgoingTimeoutTask?.cancel()
                 self.outgoingTimeoutTask = nil
+                self.callTone.stop()
                 call.status = .connected
                 self.activeCall = call
             }
@@ -42,6 +46,7 @@ final class CallManager: ObservableObject {
                 guard let self, self.activePeer == peer, let call = self.activeCall else { return }
                 self.outgoingTimeoutTask?.cancel()
                 self.outgoingTimeoutTask = nil
+                self.callTone.stop()
                 if call.status == .connected {
                     self.recordCompletedCall(call)
                 } else if call.status == .outgoing {
@@ -62,6 +67,7 @@ final class CallManager: ObservableObject {
         let call = CallSession(contactName: peer.displayName, status: .outgoing)
         activeCall = call
         activePeer = peer
+        callTone.play()
 
         nearbyAudio.requestMicrophonePermission { [weak self] granted in
             Task { @MainActor in
@@ -93,6 +99,7 @@ final class CallManager: ObservableObject {
                     self.errorMessage = "Microphone access is required to answer. Enable it for FreeVoice in Settings."
                     return
                 }
+                self.callTone.stop()
                 self.nearbyAudio.acceptIncomingCall()
             }
         }
@@ -141,6 +148,7 @@ final class CallManager: ObservableObject {
     private func finishCurrentCall() {
         outgoingTimeoutTask?.cancel()
         outgoingTimeoutTask = nil
+        callTone.stop()
         if let peer = activePeer {
             nearbyAudio.endCall(with: peer)
         } else {
@@ -160,5 +168,67 @@ final class CallManager: ObservableObject {
             ),
             at: 0
         )
+    }
+}
+
+
+/// Plays a local audible ring while a nearby call is waiting for an answer.
+/// The short WAV is generated in memory, so no external sound asset is required.
+private final class CallTonePlayer {
+    private var player: AVAudioPlayer?
+
+    func play() {
+        guard player?.isPlaying != true,
+              let data = Self.makeRingToneWAV(),
+              let audioPlayer = try? AVAudioPlayer(data: data) else { return }
+        audioPlayer.numberOfLoops = -1
+        audioPlayer.prepareToPlay()
+        guard audioPlayer.play() else { return }
+        player = audioPlayer
+    }
+
+    func stop() {
+        player?.stop()
+        player = nil
+    }
+
+    private static func makeRingToneWAV() -> Data? {
+        let sampleRate: UInt32 = 44_100
+        let seconds = 2.0
+        let frameCount = Int(Double(sampleRate) * seconds)
+        let bytesPerSample: UInt16 = 2
+        let dataSize = UInt32(frameCount * Int(bytesPerSample))
+        var wav = Data()
+        wav.append(contentsOf: Array("RIFF".utf8))
+        wav.appendLE(UInt32(36) + dataSize)
+        wav.append(contentsOf: Array("WAVEfmt ".utf8))
+        wav.appendLE(UInt32(16))
+        wav.appendLE(UInt16(1))
+        wav.appendLE(UInt16(1))
+        wav.appendLE(sampleRate)
+        wav.appendLE(sampleRate * UInt32(bytesPerSample))
+        wav.appendLE(bytesPerSample)
+        wav.appendLE(UInt16(16))
+        wav.append(contentsOf: Array("data".utf8))
+        wav.appendLE(dataSize)
+
+        for frame in 0..<frameCount {
+            let time = Double(frame) / Double(sampleRate)
+            let phase = time.truncatingRemainder(dividingBy: 2.0)
+            let isTone = phase < 0.45 || (phase >= 0.65 && phase < 1.10)
+            let frequency = phase < 0.65 ? 440.0 : 480.0
+            let fade = min(1.0, phase * 30.0, max(0.0, (2.0 - phase) * 30.0))
+            let sample = isTone ? sin(2.0 * Double.pi * frequency * time) * 0.18 * fade : 0.0
+            let value = Int16(max(-1.0, min(1.0, sample)) * Double(Int16.max))
+            wav.appendLE(UInt16(bitPattern: value))
+        }
+        return wav
+    }
+}
+
+private extension Data {
+    mutating func appendLE<T: FixedWidthInteger>(_ value: T) {
+        var littleEndian = value.littleEndian
+        Swift.withUnsafeBytes(of: &littleEndian) { append(contentsOf: $0) }
     }
 }
