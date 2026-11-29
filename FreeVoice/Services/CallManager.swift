@@ -181,6 +181,9 @@ private final class CallTonePlayer {
         guard player?.isPlaying != true,
               let data = Self.makeRingToneWAV(),
               let audioPlayer = try? AVAudioPlayer(data: data) else { return }
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        try? session.setActive(true)
         audioPlayer.numberOfLoops = -1
         audioPlayer.prepareToPlay()
         guard audioPlayer.play() else { return }
@@ -190,6 +193,7 @@ private final class CallTonePlayer {
     func stop() {
         player?.stop()
         player = nil
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
     private static func makeRingToneWAV() -> Data? {
