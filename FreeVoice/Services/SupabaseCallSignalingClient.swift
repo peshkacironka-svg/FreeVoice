@@ -43,7 +43,7 @@ final class SupabaseCallSignalingClient: CallSignalingClient {
                 do {
                     let row = try change.decodeRecord(as: CallSignalRow.self)
                     guard let self else { break }
-                    self.callIDs[row.callID] = row.signalData.callID
+                    self.callIDs[row.signalData.callID] = row.callID
                     self.onMessage?(row.signalData)
                 } catch {
                     self?.onError?(error.localizedDescription)
