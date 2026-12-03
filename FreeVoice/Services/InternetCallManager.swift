@@ -10,6 +10,7 @@ final class InternetCallManager: ObservableObject {
     @Published private(set) var activeContact: String?
     @Published private(set) var isCalling = false
     @Published private(set) var isConnected = false
+    @Published private(set) var isSignalingReady = false
     @Published var errorMessage: String?
 
     private let client: SupabaseClient
@@ -27,6 +28,9 @@ final class InternetCallManager: ObservableObject {
             ]
         )
 
+        signaling.onStateChanged = { [weak self] state in
+            self?.isSignalingReady = state == .connected
+        }
         coordinator.onIncomingInvitation = { [weak self] invitation in
             self?.incomingCaller = invitation.displayName ?? invitation.callerID
         }
@@ -63,6 +67,10 @@ final class InternetCallManager: ObservableObject {
         let cleanedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanedEmail.isEmpty else { return }
         guard !isCalling else { return }
+        guard isSignalingReady else {
+            errorMessage = "FreeVoice is still connecting to the call service. Please try again in a moment."
+            return
+        }
 
         do {
             let recipientID: String = try await client
