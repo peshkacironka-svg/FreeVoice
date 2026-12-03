@@ -39,6 +39,13 @@ final class InternetCallManager: ObservableObject {
         coordinator.onRemoteAudioTrack = { track in
             track.isEnabled = true
         }
+        coordinator.onCallEnded = { [weak self] in
+            self?.incomingCaller = nil
+            self?.activeContact = nil
+            self?.isCalling = false
+            self?.isConnected = false
+            self?.deactivateAudio()
+        }
         coordinator.onError = { [weak self] message in
             self?.errorMessage = message
         }
