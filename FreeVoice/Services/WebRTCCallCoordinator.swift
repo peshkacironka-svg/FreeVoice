@@ -23,6 +23,7 @@ final class WebRTCCallCoordinator {
     var onIncomingInvitation: ((IncomingInvitation) -> Void)?
     var onConnectionStateChanged: ((WebRTCPeerConnection.ConnectionState) -> Void)?
     var onRemoteAudioTrack: ((RTCAudioTrack) -> Void)?
+    var onCallEnded: (() -> Void)?
     var onError: ((String) -> Void)?
 
     private var peerConnection: WebRTCPeerConnection?
@@ -144,6 +145,7 @@ final class WebRTCCallCoordinator {
                 }
             case .rejected, .ended:
                 resetCall()
+                onCallEnded?()
             case .offer:
                 try await receiveOffer(message)
             case .answer:
@@ -156,6 +158,7 @@ final class WebRTCCallCoordinator {
         } catch {
             onError?(error.localizedDescription)
             resetCall()
+            onCallEnded?()
         }
     }
 
