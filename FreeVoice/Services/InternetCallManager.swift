@@ -113,6 +113,14 @@ final class InternetCallManager: ObservableObject {
 
     private func prepareAudio() async throws {
         let session = AVAudioSession.sharedInstance()
+        let microphoneGranted = await withCheckedContinuation { continuation in
+            session.requestRecordPermission { granted in
+                continuation.resume(returning: granted)
+            }
+        }
+        guard microphoneGranted else {
+            throw InternetCallError.microphonePermissionDenied
+        }
         try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth, .defaultToSpeaker])
         try session.setActive(true)
     }
@@ -124,11 +132,14 @@ final class InternetCallManager: ObservableObject {
 
 private enum InternetCallError: LocalizedError {
     case userNotFound
+    case microphonePermissionDenied
 
     var errorDescription: String? {
         switch self {
         case .userNotFound:
             return "No FreeVoice account was found for that email address."
+        case .microphonePermissionDenied:
+            return "Microphone access is required for an Internet voice call. Enable it for FreeVoice in Settings."
         }
     }
 }
