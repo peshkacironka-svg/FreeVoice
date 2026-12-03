@@ -79,7 +79,7 @@ struct InternetCallPanel: View {
                 Text("Internet voice call")
                     .font(.headline)
                 Spacer()
-                Text(manager.isConnected ? "Connected" : "Online")
+                Text(manager.isConnected ? "Connected" : (manager.isSignalingReady ? "Ready" : "Connecting…"))
                     .font(.caption)
                     .foregroundStyle(manager.isConnected ? .green : .secondary)
             }
@@ -133,7 +133,7 @@ struct InternetCallPanel: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.green)
-                .disabled(recipientEmail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(!manager.isSignalingReady || recipientEmail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
 
             if let error = manager.errorMessage {
