@@ -1,0 +1,134 @@
+import AVFoundation
+import Combine
+import Foundation
+import Supabase
+import WebRTC
+
+@MainActor
+final class InternetCallManager: ObservableObject {
+    @Published private(set) var incomingCaller: String?
+    @Published private(set) var activeContact: String?
+    @Published private(set) var isCalling = false
+    @Published private(set) var isConnected = false
+    @Published var errorMessage: String?
+
+    private let client: SupabaseClient
+    private let signaling: SupabaseCallSignalingClient
+    private let coordinator: WebRTCCallCoordinator
+
+    init(client: SupabaseClient, userID: UUID) {
+        self.client = client
+        signaling = SupabaseCallSignalingClient(client: client, localUserID: userID)
+        coordinator = WebRTCCallCoordinator(
+            localUserID: userID.uuidString,
+            signaling: signaling,
+            iceServers: [
+                RTCIceServer(urlStrings: ["stun:stun.l.google.com:19302"])
+            ]
+        )
+
+        coordinator.onIncomingInvitation = { [weak self] invitation in
+            self?.incomingCaller = invitation.displayName ?? invitation.callerID
+        }
+        coordinator.onConnectionStateChanged = { [weak self] state in
+            self?.isConnected = state == .connected
+            if state == .failed {
+                self?.errorMessage = "The Internet call could not establish a media connection. A TURN relay may be needed on this network."
+            }
+        }
+        coordinator.onRemoteAudioTrack = { track in
+            track.isEnabled = true
+        }
+        coordinator.onError = { [weak self] message in
+            self?.errorMessage = message
+        }
+
+        Task {
+            do {
+                try await coordinator.connect()
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    func call(email: String) async {
+        let cleanedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanedEmail.isEmpty else { return }
+        guard !isCalling else { return }
+
+        do {
+            let recipientID: String = try await client
+                .rpc("lookup_call_user_by_email", params: ["input_email": cleanedEmail])
+                .execute()
+                .value
+            guard UUID(uuidString: recipientID) != nil else {
+                throw InternetCallError.userNotFound
+            }
+
+            try await prepareAudio()
+            try await coordinator.startOutgoingCall(to: recipientID, displayName: cleanedEmail)
+            activeContact = cleanedEmail
+            isCalling = true
+        } catch {
+            errorMessage = error.localizedDescription
+            deactivateAudio()
+        }
+    }
+
+    func accept() async {
+        do {
+            try await prepareAudio()
+            try await coordinator.acceptIncomingCall()
+            activeContact = incomingCaller
+            incomingCaller = nil
+            isCalling = true
+        } catch {
+            errorMessage = error.localizedDescription
+            deactivateAudio()
+        }
+    }
+
+    func reject() async {
+        do {
+            try await coordinator.rejectIncomingCall()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        incomingCaller = nil
+    }
+
+    func endCall() async {
+        await coordinator.endCall()
+        incomingCaller = nil
+        activeContact = nil
+        isCalling = false
+        isConnected = false
+        deactivateAudio()
+    }
+
+    func setMuted(_ muted: Bool) {
+        coordinator.setMicrophoneEnabled(!muted)
+    }
+
+    private func prepareAudio() async throws {
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth, .defaultToSpeaker])
+        try session.setActive(true)
+    }
+
+    private func deactivateAudio() {
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+}
+
+private enum InternetCallError: LocalizedError {
+    case userNotFound
+
+    var errorDescription: String? {
+        switch self {
+        case .userNotFound:
+            return "No FreeVoice account was found for that email address."
+        }
+    }
+}
