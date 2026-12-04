@@ -41,7 +41,7 @@ final class SupabaseCallSignalingClient: CallSignalingClient {
             for await change in changes {
                 guard !Task.isCancelled else { break }
                 do {
-                    let row = try change.decodeRecord(as: CallSignalRow.self)
+                    let row = try change.decodeRecord(as: CallSignalRow.self, decoder: JSONDecoder())
                     guard let self else { break }
                     self.callIDs[row.signalData.callID] = row.callID
                     self.onMessage?(row.signalData)
