@@ -25,7 +25,6 @@
 		A10000000000000000000016 /* SupabaseAuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000016 /* SupabaseAuthManager.swift */; };
 		A10000000000000000000017 /* InternetCallManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000017 /* InternetCallManager.swift */; };
 		A10000000000000000000018 /* SupabaseViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000018 /* SupabaseViews.swift */; };
-		A10000000000000000000019 /* WebRTC in Embed Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000001 /* WebRTC */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -86,7 +85,7 @@
 		A50000000000000000000001 /* FreeVoice */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = A70000000000000000000002 /* Build configuration list for PBXNativeTarget "FreeVoice" */;
-			buildPhases = (A30000000000000000000002 /* Sources */, A30000000000000000000001 /* Frameworks */, A30000000000000000000004 /* Embed Frameworks */, A30000000000000000000003 /* Resources */);
+			buildPhases = (A30000000000000000000002 /* Sources */, A30000000000000000000001 /* Frameworks */, A30000000000000000000003 /* Resources */);
 			buildRules = ();
 			dependencies = ();
 			name = FreeVoice;
@@ -100,18 +99,6 @@
 /* Begin PBXSourcesBuildPhase section */
 		A30000000000000000000002 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000001 /* FreeVoiceApp.swift in Sources */, A10000000000000000000002 /* CallSession.swift in Sources */, A10000000000000000000003 /* CallManager.swift in Sources */, A10000000000000000000004 /* NearbyAudioService.swift in Sources */, A10000000000000000000005 /* ContentView.swift in Sources */, A10000000000000000000006 /* ActiveCallView.swift in Sources */, A10000000000000000000007 /* CallTransport.swift in Sources */, A10000000000000000000008 /* WebRTCModule.swift in Sources */, A10000000000000000000010 /* WebRTCPeerConnection.swift in Sources */, A10000000000000000000011 /* CallSignaling.swift in Sources */, A10000000000000000000012 /* WebRTCCallCoordinator.swift in Sources */, A10000000000000000000013 /* SupabaseCallSignalingClient.swift in Sources */, A10000000000000000000015 /* SupabaseConfiguration.swift in Sources */, A10000000000000000000016 /* SupabaseAuthManager.swift in Sources */, A10000000000000000000017 /* InternetCallManager.swift in Sources */, A10000000000000000000018 /* SupabaseViews.swift in Sources */); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
-
-/* Begin PBXCopyFilesBuildPhase section */
-		A30000000000000000000004 /* Embed Frameworks */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = "";
-			dstSubfolderSpec = 10;
-			files = (A10000000000000000000019 /* WebRTC in Embed Frameworks */,);
-			name = "Embed Frameworks";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXResourcesBuildPhase section */
 		A30000000000000000000003 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
