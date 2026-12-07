@@ -43,7 +43,7 @@ struct SupabaseSignInView: View {
                         .textFieldStyle(.roundedBorder)
                         .focused($focusedField, equals: .otp)
                         .onChange(of: otp) { _, newValue in
-                            otp = String(newValue.filter(\\.isNumber).prefix(6))
+                            otp = String(newValue.filter(\.isNumber).prefix(6))
                         }
                 }
 
