@@ -25,36 +25,53 @@ final class SupabaseAuthManager: ObservableObject {
         }
     }
 
-    func signIn(email: String, password: String) async {
+    func sendPhoneOTP(phone: String) async -> Bool {
+        let normalizedPhone = phone.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard normalizedPhone.hasPrefix("+"),
+              normalizedPhone.filter(\.isNumber).count >= 8,
+              normalizedPhone.filter(\.isNumber).count <= 15 else {
+            errorMessage = "Enter a valid phone number in international format, for example +3069…"
+            return false
+        }
+
         isLoading = true
         defer { isLoading = false }
         errorMessage = nil
         statusMessage = nil
 
         do {
-            let session = try await client.auth.signIn(email: email, password: password)
+            try await client.auth.signInWithOTP(phone: normalizedPhone)
+            statusMessage = "SMS code sent. Enter the 6-digit code to continue."
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    func verifyPhoneOTP(phone: String, token: String) async {
+        let normalizedPhone = phone.trimmingCharacters(in: .whitespacesAndNewlines)
+        isLoading = true
+        defer { isLoading = false }
+        errorMessage = nil
+        statusMessage = nil
+
+        do {
+            let session = try await client.auth.verifyOTP(
+                phone: normalizedPhone,
+                token: token,
+                type: .sms
+            )
             userID = session.user.id
+            statusMessage = nil
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
-    func signUp(email: String, password: String) async {
-        isLoading = true
-        defer { isLoading = false }
+    func clearMessages() {
         errorMessage = nil
         statusMessage = nil
-
-        do {
-            let response = try await client.auth.signUp(email: email, password: password)
-            if let session = response.session {
-                userID = session.user.id
-            } else {
-                statusMessage = "Check your email to confirm the new account, then sign in."
-            }
-        } catch {
-            errorMessage = error.localizedDescription
-        }
     }
 
     func signOut() async {
