@@ -137,7 +137,7 @@ struct InternetCallPanel: View {
             }
 
             if let caller = manager.incomingCaller {
-                Text("Incoming call from \\(caller)")
+                Text("Incoming call from \(caller)")
                     .font(.subheadline.weight(.medium))
                 HStack {
                     Button("Accept") {
