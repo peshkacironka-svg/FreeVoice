@@ -3,9 +3,9 @@ import Supabase
 
 struct SupabaseSignInView: View {
     @ObservedObject var authManager: SupabaseAuthManager
-    @State private var email = ""
-    @State private var password = ""
-    @State private var isCreatingAccount = false
+    @State private var phone = ""
+    @State private var otp = ""
+    @State private var hasSentCode = false
 
     var body: some View {
         VStack(spacing: 16) {
@@ -16,47 +16,76 @@ struct SupabaseSignInView: View {
             Text("FreeVoice Internet Calls")
                 .font(.title2.weight(.semibold))
 
-            TextField("Email", text: $email)
-                .textContentType(.emailAddress)
-                .keyboardType(.emailAddress)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .textFieldStyle(.roundedBorder)
+            Text("Sign in or create an account with your mobile number")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
 
-            SecureField("Password", text: $password)
-                .textContentType(isCreatingAccount ? .newPassword : .password)
+            TextField("Phone number (e.g. +30 69…)", text: $phone)
+                .keyboardType(.phonePad)
+                .textContentType(.telephoneNumber)
                 .textFieldStyle(.roundedBorder)
+                .textInputAutocapitalization(.never)
+                .disabled(hasSentCode)
+
+            if hasSentCode {
+                TextField("6-digit SMS code", text: $otp)
+                    .keyboardType(.numberPad)
+                    .textContentType(.oneTimeCode)
+                    .textFieldStyle(.roundedBorder)
+                    .onChange(of: otp) { _, newValue in
+                        otp = String(newValue.filter(\.isNumber).prefix(6))
+                    }
+            }
 
             if let message = authManager.statusMessage {
                 Text(message)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
             }
             if let error = authManager.errorMessage {
                 Text(error)
                     .font(.footnote)
                     .foregroundStyle(.red)
+                    .multilineTextAlignment(.center)
             }
 
-            Button(isCreatingAccount ? "Create account" : "Sign in") {
-                Task {
-                    if isCreatingAccount {
-                        await authManager.signUp(email: email, password: password)
-                    } else {
-                        await authManager.signIn(email: email, password: password)
+            if hasSentCode {
+                Button("Verify code and sign in") {
+                    Task { await authManager.verifyPhoneOTP(phone: phone, token: otp) }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.green)
+                .disabled(authManager.isLoading || otp.count != 6)
+
+                Button("Use a different phone number") {
+                    hasSentCode = false
+                    otp = ""
+                    authManager.clearMessages()
+                }
+                .font(.footnote)
+                .disabled(authManager.isLoading)
+            } else {
+                Button("Send SMS code") {
+                    Task {
+                        let sent = await authManager.sendPhoneOTP(phone: phone)
+                        if sent { hasSentCode = true }
                     }
                 }
+                .buttonStyle(.borderedProminent)
+                .tint(.green)
+                .disabled(authManager.isLoading || phone.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(.green)
-            .disabled(authManager.isLoading || email.isEmpty || password.isEmpty)
 
-            Button(isCreatingAccount ? "I already have an account" : "Create a new account") {
-                isCreatingAccount.toggle()
-                authManager.errorMessage = nil
-                authManager.statusMessage = nil
+            if authManager.isLoading {
+                ProgressView()
             }
-            .font(.footnote)
+
+            Text("Enter your number in international format, including the country code. A new number will automatically create an account.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
         }
         .padding()
     }
