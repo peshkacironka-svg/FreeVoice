@@ -1,3 +1,4 @@
+# Rebuild after the Supabase configuration and login fixes.
 name: FreeVoice iPhone Build
 
 on:
