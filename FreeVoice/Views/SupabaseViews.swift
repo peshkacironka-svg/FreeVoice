@@ -1,93 +1,116 @@
 import SwiftUI
 import Supabase
 
+private enum SignInField: Hashable {
+    case phone
+    case otp
+}
+
 struct SupabaseSignInView: View {
     @ObservedObject var authManager: SupabaseAuthManager
     @State private var phone = ""
     @State private var otp = ""
     @State private var hasSentCode = false
+    @FocusState private var focusedField: SignInField?
 
     var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "waveform")
-                .font(.system(size: 56))
-                .foregroundStyle(.green)
+        ScrollView {
+            VStack(spacing: 16) {
+                Image(systemName: "waveform")
+                    .font(.system(size: 56))
+                    .foregroundStyle(.green)
 
-            Text("FreeVoice Internet Calls")
-                .font(.title2.weight(.semibold))
+                Text("FreeVoice Internet Calls")
+                    .font(.title2.weight(.semibold))
 
-            Text("Sign in or create an account with your mobile number")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+                Text("Sign in or create an account with your mobile number")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
 
-            TextField("Phone number (e.g. +30 69…)", text: $phone)
-                .keyboardType(.phonePad)
-                .textContentType(.telephoneNumber)
-                .textFieldStyle(.roundedBorder)
-                .textInputAutocapitalization(.never)
-                .disabled(hasSentCode)
-
-            if hasSentCode {
-                TextField("6-digit SMS code", text: $otp)
-                    .keyboardType(.numberPad)
-                    .textContentType(.oneTimeCode)
+                TextField("Phone number (e.g. +30 69…)", text: $phone)
+                    .keyboardType(.phonePad)
+                    .textContentType(.telephoneNumber)
                     .textFieldStyle(.roundedBorder)
-                    .onChange(of: otp) { _, newValue in
-                        otp = String(newValue.filter(\.isNumber).prefix(6))
-                    }
-            }
+                    .textInputAutocapitalization(.never)
+                    .focused($focusedField, equals: .phone)
+                    .disabled(hasSentCode)
 
-            if let message = authManager.statusMessage {
-                Text(message)
+                if hasSentCode {
+                    TextField("6-digit SMS code", text: $otp)
+                        .keyboardType(.numberPad)
+                        .textContentType(.oneTimeCode)
+                        .textFieldStyle(.roundedBorder)
+                        .focused($focusedField, equals: .otp)
+                        .onChange(of: otp) { _, newValue in
+                            otp = String(newValue.filter(\\.isNumber).prefix(6))
+                        }
+                }
+
+                if let message = authManager.statusMessage {
+                    Text(message)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                if let error = authManager.errorMessage {
+                    Text(error)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                        .multilineTextAlignment(.center)
+                }
+
+                if hasSentCode {
+                    Button("Verify code and sign in") {
+                        focusedField = nil
+                        Task { await authManager.verifyPhoneOTP(phone: phone, token: otp) }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.green)
+                    .disabled(authManager.isLoading || otp.count != 6)
+
+                    Button("Use a different phone number") {
+                        focusedField = nil
+                        hasSentCode = false
+                        otp = ""
+                        authManager.clearMessages()
+                    }
                     .font(.footnote)
+                    .disabled(authManager.isLoading)
+                } else {
+                    Button("Send SMS code") {
+                        focusedField = nil
+                        Task {
+                            let sent = await authManager.sendPhoneOTP(phone: phone)
+                            if sent { hasSentCode = true }
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.green)
+                    .disabled(authManager.isLoading || phone.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+
+                if authManager.isLoading {
+                    ProgressView()
+                }
+
+                Text("Enter your number in international format, including the country code. A new number will automatically create an account.")
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
-            if let error = authManager.errorMessage {
-                Text(error)
-                    .font(.footnote)
-                    .foregroundStyle(.red)
-                    .multilineTextAlignment(.center)
-            }
-
-            if hasSentCode {
-                Button("Verify code and sign in") {
-                    Task { await authManager.verifyPhoneOTP(phone: phone, token: otp) }
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.green)
-                .disabled(authManager.isLoading || otp.count != 6)
-
-                Button("Use a different phone number") {
-                    hasSentCode = false
-                    otp = ""
-                    authManager.clearMessages()
-                }
-                .font(.footnote)
-                .disabled(authManager.isLoading)
-            } else {
-                Button("Send SMS code") {
-                    Task {
-                        let sent = await authManager.sendPhoneOTP(phone: phone)
-                        if sent { hasSentCode = true }
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.green)
-                .disabled(authManager.isLoading || phone.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-
-            if authManager.isLoading {
-                ProgressView()
-            }
-
-            Text("Enter your number in international format, including the country code. A new number will automatically create an account.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+            .padding()
+            .frame(maxWidth: .infinity)
         }
-        .padding()
+        .scrollDismissesKeyboard(.interactively)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") {
+                    focusedField = nil
+                }
+            }
+        }
     }
 }
 
@@ -114,7 +137,7 @@ struct InternetCallPanel: View {
             }
 
             if let caller = manager.incomingCaller {
-                Text("Incoming call from \(caller)")
+                Text("Incoming call from \\(caller)")
                     .font(.subheadline.weight(.medium))
                 HStack {
                     Button("Accept") {
