@@ -262,7 +262,7 @@ private struct ContactsDirectoryView: View {
             }
 
             if hasContactsAccess {
-                Text("Find friends who already use FreeVoice. Phone numbers are checked against verified FreeVoice accounts only when you tap the button below; they are not saved as an address book.")
+                Text("Find friends who already use FreeVoice. Only when you tap the button below, phone numbers are securely sent to Supabase to check against verified accounts; they are not saved as an address book.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
