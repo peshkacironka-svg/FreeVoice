@@ -7,32 +7,35 @@ struct ContentView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
+            ZStack {
+                Color(uiColor: .systemGroupedBackground)
+                    .ignoresSafeArea()
+
                 if authManager.userID == nil {
                     SupabaseSignInView(authManager: authManager)
                 } else if let call = callManager.activeCall {
                     ActiveCallView(call: call)
                 } else {
-                    VStack(spacing: 18) {
-                        if let userID = authManager.userID {
-                            InternetCallPanel(client: authManager.client, userID: userID)
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 22) {
+                            header
+
+                            if let userID = authManager.userID {
+                                InternetCallHome(client: authManager.client, userID: userID)
+                            }
+
+                            nearbySection
                         }
-                        Divider()
-                            .padding(.horizontal)
-                        contactPicker
+                        .padding(.horizontal, 16)
+                        .padding(.top, 14)
+                        .padding(.bottom, 30)
+                        .frame(maxWidth: 620)
+                        .frame(maxWidth: .infinity)
                     }
+                    .scrollIndicators(.hidden)
                 }
             }
-            .navigationTitle("FreeVoice")
-            .toolbar {
-                if authManager.userID != nil {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Sign out") {
-                            Task { await authManager.signOut() }
-                        }
-                    }
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .alert("FreeVoice", isPresented: errorIsPresented) {
                 Button("OK", role: .cancel) {
                     callManager.dismissError()
@@ -43,6 +46,45 @@ struct ContentView: View {
         }
     }
 
+    private var header: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "waveform")
+                .font(.system(size: 23, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 48, height: 48)
+                .background(
+                    LinearGradient(
+                        colors: [Color.green, Color(red: 0.12, green: 0.62, blue: 0.43)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    in: RoundedRectangle(cornerRadius: 15, style: .continuous)
+                )
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("FreeVoice")
+                    .font(.title2.weight(.bold))
+                    .foregroundStyle(.primary)
+                Text("Stay close. Talk for free.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            Button {
+                Task { await authManager.signOut() }
+            } label: {
+                Image(systemName: "rectangle.portrait.and.arrow.right")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 42, height: 42)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: Circle())
+            }
+            .accessibilityLabel("Sign out")
+        }
+    }
+
     private var errorIsPresented: Binding<Bool> {
         Binding(
             get: { callManager.errorMessage != nil },
@@ -50,49 +92,69 @@ struct ContentView: View {
         )
     }
 
-    private var contactPicker: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "phone.circle.fill")
-                .font(.system(size: 56))
-                .foregroundStyle(.green)
+    private var nearbySection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                Image(systemName: "dot.radiowaves.left.and.right")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(.green)
+                    .frame(width: 38, height: 38)
+                    .background(Color.green.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
 
-            Text("Nearby iPhone calls")
-                .font(.title3.weight(.semibold))
-
-            TextField("Your name (optional)", text: $contactName)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.name)
-                .padding(.horizontal)
-
-            if callManager.nearbyPeers.isEmpty {
-                ProgressView("Looking for nearby iPhones…")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            } else {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Nearby iPhones")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Nearby calls")
                         .font(.headline)
-
-                    ForEach(callManager.nearbyPeers, id: \.displayName) { peer in
-                        Button {
-                            callManager.startCall(with: peer)
-                        } label: {
-                            Label(peer.displayName, systemImage: "phone.fill")
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(.green)
-                    }
+                    Text("Call iPhones close to you")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
-                .padding(.horizontal)
+                Spacer()
+                Circle()
+                    .fill(callManager.nearbyPeers.isEmpty ? Color.orange : Color.green)
+                    .frame(width: 8, height: 8)
             }
 
-            Text("Nearby calls still work as before. Both people need this app open and local-network access enabled.")
-                .font(.footnote)
+            TextField("Your name (optional)", text: $contactName)
+                .textContentType(.name)
+                .textFieldStyle(.roundedBorder)
+
+            if callManager.nearbyPeers.isEmpty {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text("Looking for nearby iPhones…")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 8)
+            } else {
+                ForEach(callManager.nearbyPeers, id: \.displayName) { peer in
+                    Button {
+                        callManager.startCall(with: peer)
+                    } label: {
+                        HStack {
+                            Label(peer.displayName, systemImage: "person.crop.circle")
+                            Spacer()
+                            Image(systemName: "phone.fill")
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .padding(13)
+                        .background(Color.green.opacity(0.10), in: RoundedRectangle(cornerRadius: 13))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.green)
+                }
+            }
+
+            Text("Both people need FreeVoice open and local-network access enabled.")
+                .font(.caption)
                 .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal)
         }
-        .padding()
+        .padding(18)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(Color.primary.opacity(0.05), lineWidth: 1)
+        }
     }
 }
