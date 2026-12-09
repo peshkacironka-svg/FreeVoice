@@ -223,6 +223,7 @@ struct InternetCallPanel: View {
 @MainActor
 private struct ContactsDirectoryView: View {
     @ObservedObject var manager: InternetCallManager
+    @Environment(\.scenePhase) private var scenePhase
     @State private var authorizationStatus = CNContactStore.authorizationStatus(for: .contacts)
     @State private var contacts: [LocalPhoneContact] = []
     @State private var searchText = ""
@@ -344,6 +345,9 @@ private struct ContactsDirectoryView: View {
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
         .padding(.horizontal)
         .onAppear(perform: refreshAuthorization)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { refreshAuthorization() }
+        }
         .sheet(item: $smsDraft) { draft in
             SMSMessageComposer(draft: draft)
         }
