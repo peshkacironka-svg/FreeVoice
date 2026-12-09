@@ -1,8 +1,13 @@
 -- Match a caller's local phone contacts against verified FreeVoice phone accounts.
--- The function returns only user IDs and normalized phone digits for matching.
--- It is callable only by authenticated users and never writes contacts to a table.
+-- The exposed API function is SECURITY INVOKER. The privileged lookup lives in
+-- the non-exposed private schema, checks auth.uid(), and returns minimal data.
+-- No contacts are written to a table.
 
-create or replace function public.lookup_call_users_by_phone(input_phones text[])
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+grant usage on schema private to authenticated;
+
+create or replace function private.lookup_call_users_by_phone(input_phones text[])
 returns table(user_id uuid, phone_digits text)
 language plpgsql
 security definer
@@ -35,7 +40,18 @@ begin
 end;
 $function$;
 
-revoke all on function public.lookup_call_users_by_phone(text[]) from public;
-revoke all on function public.lookup_call_users_by_phone(text[]) from anon;
-revoke all on function public.lookup_call_users_by_phone(text[]) from authenticated;
+revoke all on function private.lookup_call_users_by_phone(text[]) from public, anon, authenticated;
+grant execute on function private.lookup_call_users_by_phone(text[]) to authenticated;
+
+create or replace function public.lookup_call_users_by_phone(input_phones text[])
+returns table(user_id uuid, phone_digits text)
+language sql
+security invoker
+set search_path = ''
+as $function$
+  select *
+  from private.lookup_call_users_by_phone(input_phones);
+$function$;
+
+revoke all on function public.lookup_call_users_by_phone(text[]) from public, anon, authenticated;
 grant execute on function public.lookup_call_users_by_phone(text[]) to authenticated;
