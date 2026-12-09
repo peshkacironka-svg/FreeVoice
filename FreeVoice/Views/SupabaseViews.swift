@@ -2,6 +2,7 @@ import SwiftUI
 import Supabase
 import Contacts
 import MessageUI
+import UIKit
 
 private enum SignInField: Hashable {
     case phone
@@ -150,7 +151,7 @@ struct InternetCallPanel: View {
             }
 
             if let caller = manager.incomingCaller {
-                Text("Incoming call from \\(caller)")
+                Text("Incoming call from \(caller)")
                     .font(.subheadline.weight(.medium))
                 HStack {
                     Button("Accept") {
@@ -253,7 +254,7 @@ private struct ContactsDirectoryView: View {
                     .font(.headline)
                 Spacer()
                 if hasContactsAccess {
-                    Text("\\(contacts.count)")
+                    Text("\(contacts.count)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -286,7 +287,7 @@ private struct ContactsDirectoryView: View {
                     let matchedUsers = Set(phoneMatches.values)
                     Text(matchedUsers.isEmpty
                          ? "No FreeVoice accounts found in your contacts yet."
-                         : "\\(matchedUsers.count) FreeVoice friend(s) found.")
+                         : "\(matchedUsers.count) FreeVoice friend(s) found.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -391,7 +392,7 @@ private struct ContactsDirectoryView: View {
                 .buttonStyle(.bordered)
             }
 
-            if let firstPhoneDigits, let url = URL(string: "tel:+\\(firstPhoneDigits)") {
+            if let firstPhoneDigits, let url = URL(string: "tel:+\(firstPhoneDigits)") {
                 Link(destination: url) {
                     Image(systemName: "phone")
                         .padding(8)
@@ -463,7 +464,7 @@ private struct ContactsDirectoryView: View {
                 DispatchQueue.main.async {
                     contacts = []
                     isLoadingContacts = false
-                    errorMessage = "Could not read contacts: \\(error.localizedDescription)"
+                    errorMessage = "Could not read contacts: \(error.localizedDescription)"
                 }
             }
         }
@@ -493,7 +494,7 @@ private struct ContactsDirectoryView: View {
                 phoneMatches = foundMatches
                 hasCheckedMatches = true
             } catch {
-                errorMessage = "Could not check FreeVoice accounts: \\(error.localizedDescription)"
+                errorMessage = "Could not check FreeVoice accounts: \(error.localizedDescription)"
             }
             isMatching = false
         }
@@ -507,7 +508,7 @@ private struct ContactsDirectoryView: View {
             return
         }
         smsDraft = SMSDraft(
-            recipient: "+\\(digits)",
+            recipient: "+\(digits)",
             body: "Hi! I'm trying FreeVoice for voice calls. Would you like to try it with me?"
         )
     }
