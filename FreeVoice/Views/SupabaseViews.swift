@@ -444,13 +444,18 @@ private struct ContactsDirectoryView: View {
                 try CNContactStore().enumerateContacts(with: request) { contact, _ in
                     let phoneNumbers = contact.phoneNumbers.map { $0.value.stringValue }
                     guard !phoneNumbers.isEmpty else { return }
-                    let displayName = CNContactFormatter.string(from: contact, style: .fullName)
-                        ?? phoneNumbers.first
-                        ?? "Unknown contact"
+                    // Avoid CNContactFormatter: it may access unrequested properties
+                    // (such as middleName), raising an Objective-C exception.
+                    let displayName = [contact.givenName, contact.familyName]
+                        .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                        .joined(separator: " ")
+                    let safeDisplayName = displayName.isEmpty
+                        ? (phoneNumbers.first ?? "Unknown contact")
+                        : displayName
                     loadedContacts.append(
                         LocalPhoneContact(
                             id: contact.identifier,
-                            name: displayName,
+                            name: safeDisplayName,
                             phoneNumbers: phoneNumbers
                         )
                     )
