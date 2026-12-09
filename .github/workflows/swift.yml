@@ -50,3 +50,5 @@ jobs:
           path: build/FreeVoice-unsigned.ipa
           if-no-files-found: error
           retention-days: 7
+
+# Contacts permission build trigger
