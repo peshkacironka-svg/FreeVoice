@@ -4,6 +4,16 @@ import Foundation
 import Supabase
 import WebRTC
 
+struct PhoneAccountMatch: Decodable {
+    let userID: UUID
+    let phoneDigits: String
+
+    enum CodingKeys: String, CodingKey {
+        case userID = "user_id"
+        case phoneDigits = "phone_digits"
+    }
+}
+
 @MainActor
 final class InternetCallManager: ObservableObject {
     @Published private(set) var incomingCaller: String?
@@ -63,6 +73,14 @@ final class InternetCallManager: ObservableObject {
         }
     }
 
+    func lookupUsersByPhone(_ phoneNumbers: [String]) async throws -> [PhoneAccountMatch] {
+        guard !phoneNumbers.isEmpty else { return [] }
+        return try await client
+            .rpc("lookup_call_users_by_phone", params: ["input_phones": phoneNumbers])
+            .execute()
+            .value
+    }
+
     func call(email: String) async {
         let cleanedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanedEmail.isEmpty else { return }
@@ -77,14 +95,29 @@ final class InternetCallManager: ObservableObject {
                 .rpc("lookup_call_user_by_email", params: ["input_email": cleanedEmail])
                 .execute()
                 .value
-            guard UUID(uuidString: recipientID) != nil else {
+            guard let userID = UUID(uuidString: recipientID) else {
                 throw InternetCallError.userNotFound
             }
+            await call(userID: userID, displayName: cleanedEmail)
+        } catch {
+            errorMessage = error.localizedDescription
+            deactivateAudio()
+        }
+    }
 
+    func call(userID: UUID, displayName: String) async {
+        guard !isCalling else { return }
+        guard isSignalingReady else {
+            errorMessage = "FreeVoice is still connecting to the call service. Please try again in a moment."
+            return
+        }
+
+        do {
             try await prepareAudio()
-            try await coordinator.startOutgoingCall(to: recipientID, displayName: cleanedEmail)
-            activeContact = cleanedEmail
+            try await coordinator.startOutgoingCall(to: userID.uuidString, displayName: displayName)
+            activeContact = displayName
             isCalling = true
+            errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
             deactivateAudio()
