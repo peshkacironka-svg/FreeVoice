@@ -7,7 +7,7 @@ struct ContentView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
+            ZStack {
                 if authManager.userID == nil {
                     SupabaseSignInView(authManager: authManager)
                 } else if let call = callManager.activeCall {
