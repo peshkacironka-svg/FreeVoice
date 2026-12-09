@@ -125,7 +125,7 @@ struct InternetCallHome: View {
     }
 
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 14) {
             InternetCallPanel(manager: manager)
             ContactsDirectoryView(manager: manager)
         }
@@ -138,16 +138,27 @@ struct InternetCallPanel: View {
     @State private var isMuted = false
 
     var body: some View {
-        VStack(spacing: 12) {
-            HStack {
+        VStack(alignment: .leading, spacing: 15) {
+            HStack(spacing: 10) {
                 Image(systemName: "globe")
+                    .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(.green)
-                Text("Internet voice call")
-                    .font(.headline)
+                    .frame(width: 38, height: 38)
+                    .background(Color.green.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Internet voice call")
+                        .font(.headline)
+                    Text("Free calls over the internet")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
                 Text(manager.isConnected ? "Connected" : (manager.isSignalingReady ? "Ready" : "Connecting…"))
-                    .font(.caption)
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(manager.isConnected ? .green : .secondary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background((manager.isConnected ? Color.green : Color.secondary).opacity(0.12), in: Capsule())
             }
 
             if let caller = manager.incomingCaller {
@@ -214,9 +225,12 @@ struct InternetCallPanel: View {
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding()
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
-        .padding(.horizontal)
+        .padding(18)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(Color.primary.opacity(0.05), lineWidth: 1)
+        }
     }
 }
 
@@ -251,20 +265,34 @@ private struct ContactsDirectoryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("Contacts", systemImage: "person.2.fill")
-                    .font(.headline)
+                Image(systemName: "person.2.fill")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.green)
+                    .frame(width: 38, height: 38)
+                    .background(Color.green.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Contacts")
+                        .font(.headline)
+                    Text("Your people, one tap away")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
                 if hasContactsAccess {
                     Text("\(contacts.count)")
-                        .font(.caption)
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color(uiColor: .tertiarySystemFill), in: Capsule())
                 }
             }
 
             if hasContactsAccess {
-                Text("Find friends who already use FreeVoice. Only when you tap the button below, phone numbers are securely sent to Supabase to check against verified accounts; they are not saved as an address book.")
-                    .font(.caption)
+                Text("Find friends already on FreeVoice. Your contacts are checked only when you choose to search; they are never saved to your account.")
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 Button {
                     findFreeVoiceFriends()
@@ -293,10 +321,16 @@ private struct ContactsDirectoryView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                TextField("Search contacts", text: $searchText)
-                    .textFieldStyle(.roundedBorder)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(.secondary)
+                    TextField("Search contacts", text: $searchText)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                }
+                .padding(.horizontal, 13)
+                .padding(.vertical, 11)
+                .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
 
                 if isLoadingContacts {
                     ProgressView("Loading iPhone contacts…")
@@ -341,9 +375,12 @@ private struct ContactsDirectoryView: View {
                     .foregroundStyle(.red)
             }
         }
-        .padding()
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
-        .padding(.horizontal)
+        .padding(18)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(Color.primary.opacity(0.05), lineWidth: 1)
+        }
         .onAppear(perform: refreshAuthorization)
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { refreshAuthorization() }
@@ -362,9 +399,11 @@ private struct ContactsDirectoryView: View {
         let firstPhoneDigits = contact.phoneNumbers.first.flatMap { normalizedPhoneDigits($0) }
 
         HStack(spacing: 10) {
-            Image(systemName: "person.crop.circle")
-                .font(.title2)
+            Image(systemName: "person.fill")
+                .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(.secondary)
+                .frame(width: 40, height: 40)
+                .background(Color(uiColor: .tertiarySystemFill), in: Circle())
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(contact.name)
@@ -404,8 +443,8 @@ private struct ContactsDirectoryView: View {
                 .accessibilityLabel("Call using your phone service")
             }
         }
-        .padding(.vertical, 5)
-    }
+        .padding(.vertical, 8)
+    } 
 
     private func refreshAuthorization() {
         authorizationStatus = CNContactStore.authorizationStatus(for: .contacts)
