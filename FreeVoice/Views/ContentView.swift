@@ -295,7 +295,7 @@ struct ContentView: View {
             } else {
                 List {
                     Section {
-                        ForEach(callManager.nearbyPeers, id: \.displayName) { peer in
+                        ForEach(filteredPeers, id: \.displayName) { peer in
                             peerRow(peer)
                                 .listRowInsets(EdgeInsets())
                         }
