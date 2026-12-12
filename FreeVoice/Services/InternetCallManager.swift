@@ -1,3 +1,9 @@
+import AVFoundation
+import Combine
+import Foundation
+import Supabase
+import WebRTC
+
 private enum FreeVoiceICEConfiguration {
     static var servers: [RTCIceServer] {
         var servers = [
@@ -20,12 +26,6 @@ private enum FreeVoiceICEConfiguration {
         return servers
     }
 }
-
-import AVFoundation
-import Combine
-import Foundation
-import Supabase
-import WebRTC
 
 struct PhoneAccountMatch: Decodable {
     let userID: UUID
