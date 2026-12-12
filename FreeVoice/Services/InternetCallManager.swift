@@ -102,30 +102,6 @@ final class InternetCallManager: ObservableObject {
             .value
     }
 
-    func call(email: String) async {
-        let cleanedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleanedEmail.isEmpty else { return }
-        guard !isCalling else { return }
-        guard isSignalingReady else {
-            errorMessage = "FreeVoice is still connecting to the call service. Please try again in a moment."
-            return
-        }
-
-        do {
-            let recipientID: String = try await client
-                .rpc("lookup_call_user_by_email", params: ["input_email": cleanedEmail])
-                .execute()
-                .value
-            guard let userID = UUID(uuidString: recipientID) else {
-                throw InternetCallError.userNotFound
-            }
-            await call(userID: userID, displayName: cleanedEmail)
-        } catch {
-            errorMessage = error.localizedDescription
-            deactivateAudio()
-        }
-    }
-
     func call(userID: UUID, displayName: String) async {
         guard !isCalling else { return }
         guard isSignalingReady else {
@@ -200,13 +176,10 @@ final class InternetCallManager: ObservableObject {
 }
 
 private enum InternetCallError: LocalizedError {
-    case userNotFound
     case microphonePermissionDenied
 
     var errorDescription: String? {
         switch self {
-        case .userNotFound:
-            return "No FreeVoice account was found for that email address."
         case .microphonePermissionDenied:
             return "Microphone access is required for an Internet voice call. Enable it for FreeVoice in Settings."
         }
