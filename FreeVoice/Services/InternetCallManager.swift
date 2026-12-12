@@ -63,7 +63,7 @@ final class InternetCallManager: ObservableObject {
             self?.isSignalingReady = state == .connected
         }
         coordinator.onIncomingInvitation = { [weak self] invitation in
-            self?.incomingCaller = invitation.displayName ?? invitation.callerID
+            self?.incomingCaller = invitation.displayName ?? "FreeVoice user"
         }
         coordinator.onConnectionStateChanged = { [weak self] state in
             self?.isConnected = state == .connected
