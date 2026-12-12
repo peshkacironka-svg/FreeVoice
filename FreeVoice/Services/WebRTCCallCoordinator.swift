@@ -121,6 +121,15 @@ final class WebRTCCallCoordinator {
               message.senderID != localUserID,
               !message.senderID.isEmpty else { return }
 
+        if message.type == .ended,
+           let invitation = incomingInvitation,
+           invitation.callID == message.callID,
+           invitation.callerID == message.senderID {
+            incomingInvitation = nil
+            onCallEnded?()
+            return
+        }
+
         if message.type == .invitation {
             guard activeCallID == nil, incomingInvitation == nil else { return }
             incomingInvitation = IncomingInvitation(
