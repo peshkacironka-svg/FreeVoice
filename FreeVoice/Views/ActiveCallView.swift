@@ -8,7 +8,7 @@ struct ActiveCallView: View {
         VStack(spacing: 28) {
             Image(systemName: "person.crop.circle.fill")
                 .font(.system(size: 96))
-                .foregroundStyle(Color(red: 0.12, green: 0.48, blue: 0.91))
+                .foregroundStyle(.green)
 
             VStack(spacing: 8) {
                 Text(call.contactName)
@@ -36,7 +36,7 @@ struct ActiveCallView: View {
                         callManager.acceptCall()
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(Color(red: 0.12, green: 0.48, blue: 0.91))
+                    .tint(.green)
                 }
 
                 Button("End call", systemImage: "phone.down.fill") {
@@ -55,7 +55,7 @@ struct ActiveCallView: View {
                 Image(systemName: symbol)
                     .font(.title2)
                     .frame(width: 64, height: 64)
-                    .background(Color(red: 0.89, green: 0.94, blue: 1.00), in: Circle())
+                    .background(.secondary.opacity(0.15), in: Circle())
                 Text(title)
                     .font(.caption)
             }

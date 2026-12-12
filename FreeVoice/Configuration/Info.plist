@@ -18,13 +18,19 @@
     <string>1.0</string>
     <key>LSRequiresIPhoneOS</key>
     <true/>
+    <key>UIRequiresFullScreen</key>
+    <true/>
     <key>NSMicrophoneUsageDescription</key>
-    <string>FreeVoice uses the microphone to send your voice during nearby calls.</string>
+    <string>FreeVoice uses the microphone for Internet and nearby voice calls.</string>
+    <key>NSContactsUsageDescription</key>
+    <string>FreeVoice accesses your contacts only with your permission so you can find people you know who use FreeVoice.</string>
     <key>NSLocalNetworkUsageDescription</key>
     <string>FreeVoice uses your local network to discover and connect to nearby iPhones for voice calls.</string>
     <key>NSBonjourServices</key>
     <array>
         <string>_freevoice._tcp</string>
     </array>
+<key>FreeVoiceTURNURLs</key>
+    <array/>
 </dict>
 </plist>
