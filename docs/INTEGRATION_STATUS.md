@@ -23,7 +23,7 @@ The iOS signaling client now uses the schema in `20261211202038_freevoice_accoun
 - `call_sessions.status` UPDATE carries accepted/rejected state.
 - `call_signals` stores SDP, ICE, and hangup messages in its JSONB payload.
 
-The `call_sessions` and `call_signals` tables are enabled in the `supabase_realtime` publication by migration `20261212120000_enable_call_realtime_publication.sql`. That publication change has been applied to the selected Supabase project and verified.
+The `call_sessions` and `call_signals` tables are enabled in the `supabase_realtime` publication by migration `20261212140609_enable_call_sessions_and_signals_realtime.sql`. That publication change has been applied to the selected Supabase project and verified.
 
 ## Important limits before calling this production-ready
 
