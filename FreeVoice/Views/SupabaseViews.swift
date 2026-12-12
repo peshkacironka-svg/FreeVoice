@@ -134,7 +134,6 @@ struct InternetCallHome: View {
 
 struct InternetCallPanel: View {
     @ObservedObject var manager: InternetCallManager
-    @State private var recipientEmail = ""
     @State private var isMuted = false
 
     var body: some View {
@@ -198,19 +197,9 @@ struct InternetCallPanel: View {
                     .buttonStyle(.borderedProminent)
                 }
             } else {
-                TextField("Other person's account email", text: $recipientEmail)
-                    .textContentType(.emailAddress)
-                    .keyboardType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .textFieldStyle(.roundedBorder)
-
-                Button("Call by email") {
-                    Task { await manager.call(email: recipientEmail) }
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.green)
-                .disabled(!manager.isSignalingReady || recipientEmail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Label("Open Contacts to find FreeVoice users and start an Internet call.", systemImage: "person.2.magnifyingglass")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
 
             if let error = manager.errorMessage {
