@@ -224,7 +224,7 @@ struct InternetCallPanel: View {
 }
 
 @MainActor
-private struct ContactsDirectoryView: View {
+struct ContactsDirectoryView: View {
     @ObservedObject var manager: InternetCallManager
     @Environment(\.scenePhase) private var scenePhase
     @State private var authorizationStatus = CNContactStore.authorizationStatus(for: .contacts)
