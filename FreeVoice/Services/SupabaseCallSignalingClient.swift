@@ -1,16 +1,15 @@
 import Foundation
 import Supabase
 
-/// Supabase-backed signaling for the existing WebRTC coordinator.
-/// Only the publishable key is used by the iOS client; RLS remains the authority.
+/// Authenticated signaling backed by the call_sessions/call_signals schema.
+/// WebRTC media is peer-to-peer; Supabase carries only call state and SDP/ICE.
 @MainActor
 final class SupabaseCallSignalingClient: CallSignalingClient {
     private let client: SupabaseClient
     private let localUserID: UUID
 
     private var channel: RealtimeChannelV2?
-    private var listenerTask: Task<Void, Never>?
-    private var callIDs: [UUID: Int64] = [:]
+    private var listenerTasks: [Task<Void, Never>] = []
 
     var onMessage: ((CallSignalMessage) -> Void)?
     var onStateChanged: ((CallSignalingState) -> Void)?
@@ -25,147 +24,215 @@ final class SupabaseCallSignalingClient: CallSignalingClient {
         guard channel == nil else { return }
         onStateChanged?(.connecting)
 
-        let channel = await client.channel("freevoice-signals-\(localUserID.uuidString.lowercased())")
-        let changes = await channel.postgresChange(
+        let channel = await client.channel("freevoice-call-events-\(localUserID.uuidString.lowercased())")
+
+        // Register every Postgres Changes stream before subscribing.
+        let incomingCalls = await channel.postgresChange(
+            InsertAction.self,
+            schema: "public",
+            table: "call_sessions",
+            filter: .eq("callee_id", value: localUserID.uuidString)
+        )
+        let outgoingCallUpdates = await channel.postgresChange(
+            UpdateAction.self,
+            schema: "public",
+            table: "call_sessions",
+            filter: .eq("caller_id", value: localUserID.uuidString)
+        )
+        let incomingSignals = await channel.postgresChange(
             InsertAction.self,
             schema: "public",
             table: "call_signals",
-            filter: .eq("receiver_id", value: localUserID.uuidString)
+            filter: .eq("recipient_id", value: localUserID.uuidString)
         )
 
         await channel.subscribe()
         self.channel = channel
         onStateChanged?(.connected)
 
-        listenerTask = Task { [weak self] in
-            for await change in changes {
-                guard !Task.isCancelled else { break }
-                do {
-                    let row = try change.decodeRecord(as: CallSignalRow.self, decoder: JSONDecoder())
-                    guard let self else { break }
-                    self.callIDs[row.signalData.callID] = row.callID
-                    self.onMessage?(row.signalData)
-                } catch {
-                    self?.onError?(error.localizedDescription)
+        listenerTasks = [
+            Task { [weak self] in
+                for await change in incomingCalls {
+                    guard !Task.isCancelled, let self else { break }
+                    do {
+                        let row = try change.decodeRecord(as: CallSessionRow.self, decoder: JSONDecoder())
+                        self.onMessage?(CallSignalMessage(
+                            callID: row.id,
+                            senderID: row.callerID.uuidString,
+                            recipientID: row.calleeID.uuidString,
+                            type: .invitation
+                        ))
+                    } catch {
+                        self.onError?(error.localizedDescription)
+                    }
+                }
+            },
+            Task { [weak self] in
+                for await change in outgoingCallUpdates {
+                    guard !Task.isCancelled, let self else { break }
+                    do {
+                        let row = try change.decodeRecord(as: CallSessionRow.self, decoder: JSONDecoder())
+                        let type: CallSignalType
+                        switch row.status {
+                        case "accepted": type = .accepted
+                        case "rejected", "missed": type = .rejected
+                        default: continue
+                        }
+                        self.onMessage?(CallSignalMessage(
+                            callID: row.id,
+                            senderID: row.calleeID.uuidString,
+                            recipientID: row.callerID.uuidString,
+                            type: type
+                        ))
+                    } catch {
+                        self.onError?(error.localizedDescription)
+                    }
+                }
+            },
+            Task { [weak self] in
+                for await change in incomingSignals {
+                    guard !Task.isCancelled, let self else { break }
+                    do {
+                        let row = try change.decodeRecord(as: CallSignalRow.self, decoder: JSONDecoder())
+                        self.onMessage?(row.payload)
+                    } catch {
+                        self.onError?(error.localizedDescription)
+                    }
                 }
             }
-        }
+        ]
     }
 
     func send(_ message: CallSignalMessage) async throws {
         guard let senderID = UUID(uuidString: message.senderID),
-              let receiverID = UUID(uuidString: message.recipientID),
+              let recipientID = UUID(uuidString: message.recipientID),
               senderID == localUserID,
-              senderID != receiverID else {
+              senderID != recipientID else {
             throw SupabaseCallSignalingError.invalidParticipant
         }
 
-        let databaseCallID: Int64
-        if let existingID = callIDs[message.callID] {
-            databaseCallID = existingID
-        } else if message.type == .invitation {
-            let inserted: CallRecordID = try await client
-                .from("calls")
-                .insert(
-                    CallRecordInsert(
-                        callerID: senderID,
-                        receiverID: receiverID,
-                        clientCallID: message.callID
-                    )
-                )
-                .select("id")
-                .single()
+        switch message.type {
+        case .invitation:
+            try await client
+                .from("call_sessions")
+                .insert(CallSessionInsert(
+                    id: message.callID,
+                    callerID: senderID,
+                    calleeID: recipientID
+                ))
                 .execute()
-                .value
-            databaseCallID = inserted.id
-            callIDs[message.callID] = inserted.id
-        } else {
-            let existing: CallRecordID = try await client
-                .from("calls")
-                .select("id")
-                .eq("client_call_id", value: message.callID.uuidString)
-                .single()
-                .execute()
-                .value
-            databaseCallID = existing.id
-            callIDs[message.callID] = existing.id
-        }
 
-        try await client
-            .from("call_signals")
-            .insert(
-                CallSignalInsert(
-                    callID: databaseCallID,
+        case .accepted, .rejected:
+            let status = message.type == .accepted ? "accepted" : "rejected"
+            try await client
+                .from("call_sessions")
+                .update(CallSessionStatusUpdate(
+                    status: status,
+                    answeredAt: message.type == .accepted ? Date() : nil
+                ))
+                .eq("id", value: message.callID.uuidString)
+                .execute()
+
+        case .offer, .answer, .iceCandidate, .ended:
+            let kind: String
+            switch message.type {
+            case .offer: kind = "offer"
+            case .answer: kind = "answer"
+            case .iceCandidate: kind = "ice_candidate"
+            case .ended: kind = "hangup"
+            default: throw SupabaseCallSignalingError.unsupportedSignal
+            }
+
+            try await client
+                .from("call_signals")
+                .insert(CallSignalInsert(
+                    callID: message.callID,
                     senderID: senderID,
-                    receiverID: receiverID,
-                    signalType: message.type.rawValue,
-                    signalData: message
-                )
-            )
-            .execute()
+                    recipientID: recipientID,
+                    kind: kind,
+                    payload: message
+                ))
+                .execute()
+        }
     }
 
     func disconnect() {
-        listenerTask?.cancel()
-        listenerTask = nil
+        listenerTasks.forEach { $0.cancel() }
+        listenerTasks.removeAll()
         if let channel {
             Task { await channel.unsubscribe() }
         }
         channel = nil
-        callIDs.removeAll()
         onStateChanged?(.disconnected)
     }
 }
 
-private struct CallRecordInsert: Encodable {
+private struct CallSessionInsert: Encodable {
+    let id: UUID
     let callerID: UUID
-    let receiverID: UUID
-    let clientCallID: UUID
+    let calleeID: UUID
 
     enum CodingKeys: String, CodingKey {
+        case id
         case callerID = "caller_id"
-        case receiverID = "receiver_id"
-        case clientCallID = "client_call_id"
+        case calleeID = "callee_id"
     }
 }
 
-private struct CallRecordID: Decodable {
-    let id: Int64
+private struct CallSessionStatusUpdate: Encodable {
+    let status: String
+    let answeredAt: Date?
+
+    enum CodingKeys: String, CodingKey {
+        case status
+        case answeredAt = "answered_at"
+    }
+}
+
+private struct CallSessionRow: Decodable {
+    let id: UUID
+    let callerID: UUID
+    let calleeID: UUID
+    let status: String
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case callerID = "caller_id"
+        case calleeID = "callee_id"
+        case status
+    }
 }
 
 private struct CallSignalInsert: Encodable {
-    let callID: Int64
+    let callID: UUID
     let senderID: UUID
-    let receiverID: UUID
-    let signalType: String
-    let signalData: CallSignalMessage
+    let recipientID: UUID
+    let kind: String
+    let payload: CallSignalMessage
 
     enum CodingKeys: String, CodingKey {
         case callID = "call_id"
         case senderID = "sender_id"
-        case receiverID = "receiver_id"
-        case signalType = "signal_type"
-        case signalData = "signal_data"
+        case recipientID = "recipient_id"
+        case kind
+        case payload
     }
 }
 
 private struct CallSignalRow: Decodable {
-    let callID: Int64
-    let signalData: CallSignalMessage
-
-    enum CodingKeys: String, CodingKey {
-        case callID = "call_id"
-        case signalData = "signal_data"
-    }
+    let payload: CallSignalMessage
 }
 
 enum SupabaseCallSignalingError: LocalizedError {
     case invalidParticipant
+    case unsupportedSignal
 
     var errorDescription: String? {
         switch self {
         case .invalidParticipant:
             return "The call participants do not match the signed-in Supabase user."
+        case .unsupportedSignal:
+            return "This call signal is not supported by the configured database schema."
         }
     }
 }
