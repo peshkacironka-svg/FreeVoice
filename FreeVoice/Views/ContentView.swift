@@ -14,7 +14,7 @@ struct ContentView: View {
                 } else if let call = callManager.activeCall {
                     ActiveCallView(call: call)
                 } else if let userID = authManager.userID {
-                    AuthenticatedDashboard(client: authManager.client, userID: userID)
+                    AuthenticatedDashboard(authManager: authManager, userID: userID)
                 } else {
                     ProgressView("Loading FreeVoice…")
                 }
@@ -42,9 +42,9 @@ private struct AuthenticatedDashboard: View {
     @State private var selectedTab = 0
     @State private var searchText = ""
 
-    init(client: SupabaseClient, userID: UUID) {
-        _authManager = ObservedObject(wrappedValue: SupabaseAuthManager(client: client))
-        _internetCallManager = StateObject(wrappedValue: InternetCallManager(client: client, userID: userID))
+    init(authManager: SupabaseAuthManager, userID: UUID) {
+        _authManager = ObservedObject(wrappedValue: authManager)
+        _internetCallManager = StateObject(wrappedValue: InternetCallManager(client: authManager.client, userID: userID))
     }
 
     private var filteredPeers: [MCPeerID] {
