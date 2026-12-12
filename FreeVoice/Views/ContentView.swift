@@ -15,8 +15,7 @@ struct ContentView: View {
                 TabView(selection: $selectedTab) {
                     NavigationStack {
                         homeView
-                            .navigationTitle("FreeVoice")
-                            .navigationBarTitleDisplayMode(.large)
+                            .toolbar(.hidden, for: .navigationBar)
                     }
                     .tabItem {
                         Label("Home", systemImage: "house.fill")
@@ -63,6 +62,8 @@ struct ContentView: View {
             Text(callManager.errorMessage ?? "An unexpected error occurred.")
         }
         .preferredColorScheme(.light)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(FreeVoicePalette.background.ignoresSafeArea())
     }
 
     private var errorIsPresented: Binding<Bool> {
@@ -81,22 +82,29 @@ struct ContentView: View {
     private var homeView: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                HStack(spacing: 14) {
-                    Image(systemName: "waveform")
-                        .font(.system(size: 25, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 56, height: 56)
-                        .background(FreeVoicePalette.blue, in: RoundedRectangle(cornerRadius: 18))
-
-                    VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 16)
+                            .fill(FreeVoicePalette.blue.gradient)
+                        Image(systemName: "waveform")
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundStyle(.white)
+                    }
+                    .frame(width: 50, height: 50)
+                    VStack(alignment: .leading, spacing: 3) {
                         Text("FreeVoice")
-                            .font(.title2.bold())
+                            .font(.system(size: 25, weight: .bold, design: .rounded))
                             .foregroundStyle(FreeVoicePalette.ink)
-                        Text("Free calls between nearby iPhones")
+                        Text("Stay close. Talk freely.")
                             .font(.subheadline)
                             .foregroundStyle(FreeVoicePalette.secondary)
                     }
-                    Spacer(minLength: 0)
+                    Spacer()
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(FreeVoicePalette.ink)
+                        .frame(width: 42, height: 42)
+                        .background(.white, in: Circle())
                 }
                 .padding(.top, 8)
 
