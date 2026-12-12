@@ -1,3 +1,26 @@
+private enum FreeVoiceICEConfiguration {
+    static var servers: [RTCIceServer] {
+        var servers = [
+            RTCIceServer(urlStrings: ["stun:stun.l.google.com:19302"])
+        ]
+
+        // TURN credentials are injected through the app's build configuration.
+        // Never commit TURN credentials to the public repository.
+        let urls = Bundle.main.object(forInfoDictionaryKey: "FreeVoiceTURNURLs") as? [String] ?? []
+        let username = Bundle.main.object(forInfoDictionaryKey: "FreeVoiceTURNUsername") as? String ?? ""
+        let credential = Bundle.main.object(forInfoDictionaryKey: "FreeVoiceTURNCredential") as? String ?? ""
+
+        if !urls.isEmpty, !username.isEmpty, !credential.isEmpty {
+            servers.append(RTCIceServer(
+                urlStrings: urls,
+                username: username,
+                credential: credential
+            ))
+        }
+        return servers
+    }
+}
+
 import AVFoundation
 import Combine
 import Foundation
@@ -33,9 +56,7 @@ final class InternetCallManager: ObservableObject {
         coordinator = WebRTCCallCoordinator(
             localUserID: userID.uuidString,
             signaling: signaling,
-            iceServers: [
-                RTCIceServer(urlStrings: ["stun:stun.l.google.com:19302"])
-            ]
+            iceServers: FreeVoiceICEConfiguration.servers
         )
 
         signaling.onStateChanged = { [weak self] state in
