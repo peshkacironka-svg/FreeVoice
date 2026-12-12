@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key>
-    <string>com.peshkacironka.freevoice</string>
+    <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
     <key>CFBundleName</key>
     <string>FreeVoice</string>
     <key>CFBundleDisplayName</key>
-    <string>FreeVoice</string>
+    <string>FreeVoice Test</string>
     <key>CFBundleExecutable</key>
     <string>FreeVoice</string>
     <key>CFBundlePackageType</key>
